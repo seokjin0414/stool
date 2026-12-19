@@ -10,7 +10,8 @@ use stool_utils::command;
 
 /// Updates Homebrew packages.
 ///
-/// Executes `brew update` and `brew upgrade` sequentially.
+/// Executes `brew update` and `brew upgrade --yes` sequentially.
+/// `--yes` skips the confirmation prompt that `brew upgrade` shows by default.
 ///
 /// # Errors
 /// Returns error if brew commands fail
@@ -18,7 +19,11 @@ pub fn update_brew() -> Result<()> {
     println!("Updating Homebrew");
 
     command::execute_command("brew", &["update"], StoolErrorType::BrewUpdateFailed)?;
-    command::execute_command("brew", &["upgrade"], StoolErrorType::BrewUpdateFailed)?;
+    command::execute_command(
+        "brew",
+        &["upgrade", "--yes"],
+        StoolErrorType::BrewUpdateFailed,
+    )?;
 
     println!("Homebrew updated successfully");
     Ok(())
