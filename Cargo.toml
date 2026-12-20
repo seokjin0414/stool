@@ -1,5 +1,5 @@
 [workspace]
-members = ["stool-cli", "stool-core", "stool-modules", "stool-utils"]
+members = ["stool-cli", "stool-core", "stool-modules", "stool-utils", "stool-monitor"]
 resolver = "2"
 
 [workspace.package]
@@ -29,6 +29,53 @@ dialoguer = { version = "0.12", default-features = false, features = [
 ] }
 rustyline = { version = "19.0", default-features = false }
 zeroize = { version = "1.8", default-features = false, features = ["alloc"] }
+libc = { version = "0.2", default-features = false }
+objc2 = { version = "0.6", default-features = false, features = ["std"] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std",
+  "objc2-core-foundation",
+  "NSArray",
+  "NSAttributedString",
+  "NSDate",
+  "NSDictionary",
+  "NSError",
+  "NSGeometry",
+  "NSObject",
+  "NSRange",
+  "NSRunLoop",
+  "NSString",
+  "NSTimer",
+  "NSURL",
+  "NSValue",
+] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "objc2-core-foundation",
+  "NSApplication",
+  "NSAttributedString",
+  "NSBitmapImageRep",
+  "NSButton",
+  "NSColor",
+  "NSControl",
+  "NSFont",
+  "NSFontDescriptor",
+  "NSGraphics",
+  "NSGraphicsContext",
+  "NSImage",
+  "NSImageRep",
+  "NSMenu",
+  "NSMenuItem",
+  "NSParagraphStyle",
+  "NSResponder",
+  "NSRunningApplication",
+  "NSStatusBar",
+  "NSStatusBarButton",
+  "NSStatusItem",
+  "NSStringDrawing",
+  "NSText",
+  "NSView",
+  "NSWindow",
+] }
 
 [profile.release]
 opt-level = 3

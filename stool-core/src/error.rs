@@ -46,6 +46,9 @@ pub enum StoolErrorType {
     AwsCommandFailed,
     AwsCliNotInstalled,
 
+    // Monitor related
+    MonitorFailed,
+
     // General
     CommandExecutionFailed,
     InvalidInput,
@@ -83,6 +86,8 @@ impl fmt::Display for StoolErrorType {
 
             Self::AwsCommandFailed => write!(f, "AWS command failed"),
             Self::AwsCliNotInstalled => write!(f, "AWS CLI not installed"),
+
+            Self::MonitorFailed => write!(f, "System monitor failed"),
 
             Self::CommandExecutionFailed => write!(f, "Command execution failed"),
             Self::InvalidInput => write!(f, "Invalid input"),
