@@ -73,8 +73,11 @@ fi
 echo "📦 Installing to ~/Library/Stool..."
 STOOL_DIR="$HOME/Library/Stool"
 mkdir -p "$STOOL_DIR"
-cp target/release/stool "$STOOL_DIR/stool"
-chmod +x "$STOOL_DIR/stool"
+# Replace the file instead of overwriting it: macOS kills a signed binary
+# that was overwritten in place, because it keeps the old code signature cached.
+cp target/release/stool "$STOOL_DIR/stool.new"
+chmod +x "$STOOL_DIR/stool.new"
+mv -f "$STOOL_DIR/stool.new" "$STOOL_DIR/stool"
 echo "✅ Installed to $STOOL_DIR/stool"
 
 # 시스템 모니터 설치 (macOS)
@@ -83,7 +86,7 @@ if [ "$(uname)" = "Darwin" ]; then
         echo "Build failed - stool-monitor not found"
         exit 1
     fi
-    # Replace the file instead of overwriting it, so a running monitor keeps its own copy.
+    # Replace the file for the same reason as stool; a running monitor also keeps its own copy.
     cp target/release/stool-monitor "$STOOL_DIR/stool-monitor.new"
     chmod +x "$STOOL_DIR/stool-monitor.new"
     mv -f "$STOOL_DIR/stool-monitor.new" "$STOOL_DIR/stool-monitor"
