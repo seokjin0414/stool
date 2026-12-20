@@ -85,6 +85,19 @@ stool --help
   - `login`: SSO login/token refresh with profile selection
   - ECR login with SSO: auto-checks session, logs in if expired
 
+### System Monitor (macOS)
+- CPU, memory, disk usage, CPU temperature, network download/upload
+- Terminal mode: one line, refreshed every second
+- Menu bar mode: a small label over each value, download over upload
+  - Starts at every login (launchd agent)
+  - Menu: busiest apps by CPU and memory, available disk space
+- How the values are read (no `sudo`):
+  - Memory: counted like "Memory Used" in Activity Monitor
+  - Disk: available space includes purgeable space, as in Finder
+  - Temperature: average of the CPU sensors in the SMC
+  - Network: the primary interface only (no double counting with VPN interfaces)
+- Refresh: every second; temperature every 5 seconds, disk every 30 seconds
+
 ### Shell Completion
 - Auto-completion for Zsh, Bash, Fish, PowerShell
 - Automatically installed with install.sh
@@ -114,6 +127,8 @@ The script will:
 - Check/install Rust
 - Build release binary with embedded config.yaml
 - Install to `~/Library/Stool/stool`
+- On macOS, install the system monitor to `~/Library/Stool/stool-monitor`
+  (restarts it if the menu bar mode is on)
 - Create symlink at `/usr/local/bin/stool`
 - Auto-detect and install zsh completion (if writable)
 
@@ -254,6 +269,17 @@ stool -a login                  # SSO login/token refresh
 2. Write profile directly to `~/.aws/config` (bypasses interactive UI)
 3. Auto run `aws sso login` for browser authentication
 
+### System Monitor (macOS)
+```bash
+stool monitor          # Show the values in the terminal (Ctrl-C to stop)
+stool -m               # Short flag
+stool -m on            # Show them in the menu bar, now and at every login
+stool -m off           # Remove them from the menu bar
+```
+
+On macOS 26 and later, allow `stool-monitor` in System Settings > Menu Bar,
+and set it to always show, so it is not hidden.
+
 ### Shell Completion
 ```bash
 stool completion zsh              # Generate zsh completion
@@ -359,13 +385,22 @@ stool/
 ├── stool-core/        # Core types, config, and error handling
 │   ├── config.rs      # YAML config loading (Server, EcrRegistry)
 │   └── error.rs       # Unified error types and Result alias
-├── stool-modules/     # Feature modules (ssh, update, filesystem, transfer, docker, aws)
+├── stool-modules/     # Feature modules (ssh, update, filesystem, transfer, docker, aws, monitor)
 │   ├── ssh.rs         # SSH connection with server selection
 │   ├── update.rs      # System updates (brew, rustup, claude)
 │   ├── filesystem.rs  # File search and count operations
 │   ├── transfer.rs    # SCP file transfer (upload/download)
 │   ├── docker.rs      # Docker operations (build, ECR push with version management)
-│   └── aws.rs         # AWS CLI wrapper (configure, ECR login)
+│   ├── aws.rs         # AWS CLI wrapper (configure, ECR login)
+│   └── monitor.rs     # System monitor: terminal mode, menu bar on/off (launchd)
+├── stool-monitor/     # System monitor binary (macOS)
+│   ├── reading.rs     # Readings and their text form, shared by both modes
+│   ├── sys.rs         # CPU, memory, disk, network readings
+│   ├── smc.rs         # CPU temperature from the SMC
+│   ├── terminal.rs    # Terminal mode
+│   ├── app.rs         # Menu bar mode: status item and menu
+│   ├── title.rs       # Menu bar text, drawn into a bitmap
+│   └── procs.rs       # Busiest apps for the menu
 └── stool-utils/       # Shared utilities
     ├── interactive.rs # Server selection, text/password/path input (masked, tab completion)
     └── command.rs     # SSH/SCP/command execution with expect -c

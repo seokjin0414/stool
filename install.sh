@@ -77,6 +77,26 @@ cp target/release/stool "$STOOL_DIR/stool"
 chmod +x "$STOOL_DIR/stool"
 echo "✅ Installed to $STOOL_DIR/stool"
 
+# 시스템 모니터 설치 (macOS)
+if [ "$(uname)" = "Darwin" ]; then
+    if [ ! -f "target/release/stool-monitor" ]; then
+        echo "Build failed - stool-monitor not found"
+        exit 1
+    fi
+    # Replace the file instead of overwriting it, so a running monitor keeps its own copy.
+    cp target/release/stool-monitor "$STOOL_DIR/stool-monitor.new"
+    chmod +x "$STOOL_DIR/stool-monitor.new"
+    mv -f "$STOOL_DIR/stool-monitor.new" "$STOOL_DIR/stool-monitor"
+    echo "Installed to $STOOL_DIR/stool-monitor"
+
+    MONITOR_LABEL="com.seokjin0414.stool.monitor"
+    if [ -f "$HOME/Library/LaunchAgents/$MONITOR_LABEL.plist" ]; then
+        if launchctl kickstart -k "gui/$(id -u)/$MONITOR_LABEL" >/dev/null 2>&1; then
+            echo "Menu bar monitor restarted with the new binary"
+        fi
+    fi
+fi
+
 # 커맨드 등록 (심볼릭 링크)
 echo "🔗 Creating symbolic link..."
 

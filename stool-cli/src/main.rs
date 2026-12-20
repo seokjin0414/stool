@@ -3,6 +3,8 @@ use clap_complete::{Shell, generate};
 use std::io;
 use stool_core::config::Config;
 use stool_core::error::Result;
+#[cfg(target_os = "macos")]
+use stool_modules::monitor;
 use stool_modules::{aws, docker, filesystem, ssh, transfer, update};
 
 #[derive(Parser)]
@@ -88,6 +90,16 @@ enum Commands {
     Aws {
         #[command(subcommand)]
         command: AwsCommands,
+    },
+    #[cfg(target_os = "macos")]
+    #[command(
+        short_flag = 'm',
+        about = "System monitor (macOS)",
+        long_about = "Show CPU, memory, disk usage, CPU temperature and network download/upload\n\nWith no command, shows them in the terminal, refreshed every second (Ctrl-C to stop)\n\nCommands:\n  on  - Show them in the menu bar, now and at every login\n        The menu lists the busiest apps by CPU and memory, and the available disk space\n  off - Remove them from the menu bar"
+    )]
+    Monitor {
+        #[command(subcommand)]
+        command: Option<MonitorCommands>,
     },
     #[command(about = "Generate shell completion script")]
     Completion {
@@ -177,6 +189,15 @@ enum AwsCommands {
     },
 }
 
+#[cfg(target_os = "macos")]
+#[derive(Subcommand)]
+enum MonitorCommands {
+    #[command(about = "Show in the menu bar, now and at every login")]
+    On,
+    #[command(about = "Remove from the menu bar")]
+    Off,
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
@@ -261,6 +282,12 @@ fn main() -> Result<()> {
                 };
                 aws::ecr_login(&cfg.ecr_registries)?;
             }
+        },
+        #[cfg(target_os = "macos")]
+        Some(Commands::Monitor { command }) => match command {
+            None => monitor::terminal()?,
+            Some(MonitorCommands::On) => monitor::enable()?,
+            Some(MonitorCommands::Off) => monitor::disable()?,
         },
         Some(Commands::Completion { shell }) => {
             let mut cmd = Cli::command();
