@@ -285,7 +285,12 @@ fn execute_docker(args: &[&str]) -> Result<()> {
 }
 
 /// Retrieves latest version tag from ECR repository.
-/// Finds the highest semantic version (x.y.z) among all image tags.
+///
+/// Returns `None` if the repository does not exist or has no version tags.
+///
+/// # Errors
+/// Returns error if ECR cannot be read, so that an existing version is not
+/// taken for a missing one and overwritten.
 fn get_latest_ecr_version(registry: &EcrRegistry, image_name: &str) -> Result<Option<String>> {
     let mut args = vec![
         "ecr",
@@ -314,15 +319,30 @@ fn get_latest_ecr_version(registry: &EcrRegistry, image_name: &str) -> Result<Op
     })?;
 
     if !output.status.success() {
-        // Repository might not exist or be empty
-        return Ok(None);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if is_missing_repository(&stderr) {
+            return Ok(None);
+        }
+        return Err(
+            StoolError::new(StoolErrorType::AwsCommandFailed).with_message(format!(
+                "Failed to read versions of {} from ECR: {}",
+                image_name,
+                stderr.trim()
+            )),
+        );
     }
 
-    let tags_str = String::from_utf8_lossy(&output.stdout);
+    Ok(highest_version(&String::from_utf8_lossy(&output.stdout)))
+}
 
-    // Find highest semantic version from all tags
-    let max_version = tags_str
-        .split_whitespace()
+/// Checks whether an AWS CLI error says that the ECR repository does not exist.
+fn is_missing_repository(stderr: &str) -> bool {
+    stderr.contains("(RepositoryNotFoundException)")
+}
+
+/// Finds the highest semantic version (x.y.z) among whitespace-separated tags.
+fn highest_version(tags: &str) -> Option<String> {
+    tags.split_whitespace()
         .filter_map(|tag| Version::parse(tag).map(|v| (tag.to_string(), v)))
         .max_by(|(_, a), (_, b)| {
             a.major
@@ -330,7 +350,35 @@ fn get_latest_ecr_version(registry: &EcrRegistry, image_name: &str) -> Result<Op
                 .then(a.middle.cmp(&b.middle))
                 .then(a.minor.cmp(&b.minor))
         })
-        .map(|(tag, _)| tag);
+        .map(|(tag, _)| tag)
+}
 
-    Ok(max_version)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_missing_repository_counts_as_no_version() {
+        assert!(is_missing_repository(
+            "An error occurred (RepositoryNotFoundException) when calling the DescribeImages operation: The repository with name 'app' does not exist"
+        ));
+        for error in [
+            "An error occurred (AccessDeniedException) when calling the DescribeImages operation: not authorized",
+            "An error occurred (ExpiredTokenException) when calling the DescribeImages operation: expired",
+            "Could not connect to the endpoint URL",
+            "",
+        ] {
+            assert!(!is_missing_repository(error), "{error}");
+        }
+    }
+
+    #[test]
+    fn highest_version_compares_numbers() {
+        assert_eq!(
+            highest_version("latest\t0.9.0 0.10.1\n0.10.0 v1.0.0 1.2"),
+            Some("0.10.1".to_string())
+        );
+        assert_eq!(highest_version("latest None"), None);
+        assert_eq!(highest_version(""), None);
+    }
 }
