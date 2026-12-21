@@ -95,7 +95,7 @@ enum Commands {
     #[command(
         short_flag = 'm',
         about = "System monitor (macOS)",
-        long_about = "Show CPU, memory, disk usage, CPU temperature and network download/upload\n\nWith no command, shows them in the terminal, refreshed every second (Ctrl-C to stop)\n\nCommands:\n  on  - Show them in the menu bar, now and at every login\n        The menu lists the busiest apps by CPU and memory, and the available disk space\n  off - Remove them from the menu bar"
+        long_about = "Show CPU, memory, disk usage, CPU temperature and network download/upload\n\nWith no command, shows them in the terminal with the busiest apps, refreshed every second (Ctrl-C to stop)\nWith a pipe, prints one line every second\n\nCommands:\n  on  - Show them in the menu bar, now and at every login\n        The menu lists the busiest apps by CPU and memory, and the available disk space\n  off - Remove them from the menu bar"
     )]
     Monitor {
         #[command(subcommand)]

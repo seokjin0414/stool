@@ -87,7 +87,10 @@ stool --help
 
 ### System Monitor (macOS)
 - CPU, memory, disk usage, CPU temperature, network download/upload
-- Terminal mode: one line, refreshed every second
+- Terminal mode: refreshed in place every second
+  - Also shows load averages, memory details (wired, compressed, swap), available disk space,
+    the network interface, and the busiest apps by CPU and memory (every 2 seconds)
+  - With a pipe or a file, prints one line with the main values every second
 - Menu bar mode: a small label over each value, download over upload
   - Starts at every login (launchd agent)
   - Menu: busiest apps by CPU and memory, available disk space
@@ -274,6 +277,7 @@ stool -a login                  # SSO login/token refresh
 ```bash
 stool monitor          # Show the values in the terminal (Ctrl-C to stop)
 stool -m               # Short flag
+stool -m | head -1     # One line for scripts
 stool -m on            # Show them in the menu bar, now and at every login
 stool -m off           # Remove them from the menu bar
 ```
@@ -398,10 +402,10 @@ stool/
 │   ├── reading.rs     # Readings and their text form, shared by both modes
 │   ├── sys.rs         # CPU, memory, disk, network readings
 │   ├── smc.rs         # CPU temperature from the SMC
-│   ├── terminal.rs    # Terminal mode
+│   ├── terminal.rs    # Terminal mode: values, details and busiest apps
 │   ├── app.rs         # Menu bar mode: status item and menu
 │   ├── title.rs       # Menu bar text, drawn into a bitmap
-│   └── procs.rs       # Busiest apps for the menu
+│   └── procs.rs       # Busiest apps, shared by both modes
 └── stool-utils/       # Shared utilities
     ├── interactive.rs # Server selection, text/password/path input (masked, tab completion)
     └── command.rs     # SSH/SCP/command execution with expect -c

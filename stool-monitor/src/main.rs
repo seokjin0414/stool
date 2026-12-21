@@ -2,8 +2,8 @@
 //!
 //! Shows CPU, memory, disk, CPU temperature and network speed.
 //! With no argument it runs in the menu bar, where the menu also lists the
-//! busiest apps and the available disk space. With `term` it prints the same
-//! values in the terminal. `stool -m` runs it in the terminal and
+//! busiest apps and the available disk space. With `term` it shows the same
+//! values and more details in the terminal. `stool -m` runs it in the terminal and
 //! `stool -m on` starts the menu bar at every login through launchd.
 
 #[cfg(target_os = "macos")]

@@ -2,20 +2,24 @@
 
 use std::time::Instant;
 
-use crate::{smc::Thermometer, sys};
+use crate::{
+    smc::Thermometer,
+    sys::{self, Memory},
+};
 
 pub const REFRESH_SECS: f64 = 1.0;
 const TICKS_PER_DISK_READ: u32 = 30;
 const TICKS_PER_TEMP_READ: u32 = 5;
-const MISSING: &str = "--";
+pub const MISSING: &str = "--";
 /// Larger jumps come from counter resets when an interface reconnects.
 const MAX_BYTES_PER_SEC: f64 = 12.5e9;
 
 /// Values at one refresh. A missing value is shown as "--".
 pub struct Reading {
     pub cpu: Option<f64>,
-    pub mem: Option<f64>,
-    pub disk: Option<f64>,
+    pub mem: Option<Memory>,
+    /// Available and total bytes.
+    pub disk: Option<(u64, u64)>,
     pub temp: Option<f64>,
     pub down: Option<f64>,
     pub up: Option<f64>,
@@ -30,12 +34,21 @@ pub struct Texts {
 }
 
 impl Reading {
+    pub fn mem_percent(&self) -> Option<f64> {
+        self.mem.and_then(|mem| ratio(mem.used, mem.total))
+    }
+
+    pub fn disk_percent(&self) -> Option<f64> {
+        self.disk
+            .and_then(|(available, total)| ratio(total.saturating_sub(available), total))
+    }
+
     pub fn texts(&self) -> Texts {
         Texts {
             columns: [
                 percent(self.cpu),
-                percent(self.mem),
-                percent(self.disk),
+                percent(self.mem_percent()),
+                percent(self.disk_percent()),
                 format!("{}°", whole(self.temp)),
             ],
             down: rate(self.down),
@@ -132,14 +145,17 @@ impl Sampler {
 
         Reading {
             cpu,
-            mem: sys::memory().and_then(|(used, total)| ratio(used, total)),
-            disk: self
-                .disk
-                .and_then(|(available, total)| ratio(total.saturating_sub(available), total)),
+            mem: sys::memory(),
+            disk: self.disk,
             temp: self.temp,
             down,
             up,
         }
+    }
+
+    /// Returns the name of the interface that the network rates come from.
+    pub fn interface(&self) -> Option<&str> {
+        self.net.as_ref().map(|net| net.interface.as_str())
     }
 
     /// Returns download and upload speed since the last call, in bytes per second.
@@ -175,8 +191,13 @@ mod tests {
     fn values_are_rounded_and_missing_ones_are_marked() {
         let reading = Reading {
             cpu: Some(6.4),
-            mem: Some(60.6),
-            disk: Some(21.0),
+            mem: Some(Memory {
+                used: 606,
+                total: 1000,
+                wired: 0,
+                compressed: 0,
+            }),
+            disk: Some((79, 100)),
             temp: None,
             down: Some(1_260_000.0),
             up: None,
