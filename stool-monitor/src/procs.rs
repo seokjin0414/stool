@@ -1,4 +1,4 @@
-//! CPU and memory per app. Only used while the menu is open.
+//! CPU and memory per app, for the open menu and the terminal mode.
 
 use std::{collections::HashMap, mem, process::Command, time::Instant};
 

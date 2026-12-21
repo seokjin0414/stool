@@ -22,6 +22,15 @@ unsafe extern "C" {
     fn SCDynamicStoreCopyValue(store: *const c_void, key: *const c_void) -> *mut c_void;
 }
 
+/// Memory in bytes, counted as in Activity Monitor.
+#[derive(Clone, Copy)]
+pub struct Memory {
+    pub used: u64,
+    pub total: u64,
+    pub wired: u64,
+    pub compressed: u64,
+}
+
 fn host() -> libc::mach_port_t {
     // Every mach_host_self() call adds a port reference, so keep one.
     static HOST: OnceLock<libc::mach_port_t> = OnceLock::new();
@@ -71,8 +80,8 @@ pub fn cpu_percent(prev: (u32, u32), now: (u32, u32)) -> Option<f64> {
     (total > 0).then(|| f64::from(busy) / f64::from(total) * 100.0)
 }
 
-/// Returns memory as `(used, total)` bytes, counted like "Memory Used" in Activity Monitor.
-pub fn memory() -> Option<(u64, u64)> {
+/// Returns the memory in use, where `used` is "Memory Used" in Activity Monitor.
+pub fn memory() -> Option<Memory> {
     let total: u64 = sysctl_by_name(c"hw.memsize")?;
     unsafe {
         let mut vm = mem::zeroed::<libc::vm_statistics64>();
@@ -92,8 +101,26 @@ pub fn memory() -> Option<(u64, u64)> {
             + u64::from(vm.wire_count)
             + u64::from(vm.compressor_page_count))
         .saturating_sub(u64::from(vm.purgeable_count) + u64::from(vm.external_page_count));
-        Some((pages * libc::sysconf(libc::_SC_PAGESIZE) as u64, total))
+        let page_size = libc::sysconf(libc::_SC_PAGESIZE) as u64;
+        Some(Memory {
+            used: pages * page_size,
+            total,
+            wired: u64::from(vm.wire_count) * page_size,
+            compressed: u64::from(vm.compressor_page_count) * page_size,
+        })
     }
+}
+
+/// Returns the swap space in use, in bytes.
+pub fn swap_used() -> Option<u64> {
+    sysctl_by_name::<libc::xsw_usage>(c"vm.swapusage").map(|swap| swap.xsu_used)
+}
+
+/// Returns the load averages over 1, 5 and 15 minutes.
+pub fn load_averages() -> Option<[f64; 3]> {
+    let mut loads = [0.0; 3];
+    let count = unsafe { libc::getloadavg(loads.as_mut_ptr(), loads.len() as c_int) };
+    (count == loads.len() as c_int).then_some(loads)
 }
 
 fn volume_number(url: &NSURL, key: &NSURLResourceKey) -> Option<u64> {
@@ -205,7 +232,11 @@ mod tests {
 
     #[test]
     fn readings_are_plausible() {
-        assert!(matches!(memory(), Some((used, total)) if used > 0 && used < total));
+        assert!(
+            matches!(memory(), Some(m) if m.wired > 0 && m.wired + m.compressed < m.used && m.used < m.total)
+        );
+        assert!(swap_used().is_some());
+        assert!(load_averages().is_some_and(|loads| loads.iter().all(|load| *load >= 0.0)));
         assert!(matches!(disk(), Some((free, total)) if free > 0 && free < total));
         assert!(cpu_ticks().is_some());
         let interface = primary_interface();
