@@ -41,14 +41,14 @@ enum Commands {
     #[command(
         short_flag = 'u',
         about = "System updates (brew, rustup, claude)",
-        long_about = "Update system packages and toolchains\n\nOptions:\n  --brew   - Update Homebrew packages only\n  --rustup - Update Rust toolchain only\n  --claude - Update Claude Code only\n  (no flags) - Update brew, rustup, and claude"
+        long_about = "Update system packages and toolchains\n\nOptions:\n  --brew   - Update Homebrew packages\n  --rustup - Update Rust toolchain\n  --claude - Update Claude Code\n  (no flags) - Update brew, rustup, and claude\n\nFlags can be combined"
     )]
     Update {
-        #[arg(long, help = "Update Homebrew only")]
+        #[arg(long, help = "Update Homebrew")]
         brew: bool,
-        #[arg(long, help = "Update Rust toolchain only")]
+        #[arg(long, help = "Update Rust toolchain")]
         rustup: bool,
-        #[arg(long, help = "Update Claude Code only")]
+        #[arg(long, help = "Update Claude Code")]
         claude: bool,
     },
     #[command(
@@ -214,12 +214,7 @@ fn main() -> Result<()> {
             brew,
             rustup,
             claude,
-        }) => match (brew, rustup, claude) {
-            (true, false, false) => update::update_brew()?,
-            (false, true, false) => update::update_rustup()?,
-            (false, false, true) => update::update_claude()?,
-            _ => update::update_all()?,
-        },
+        }) => update::update(brew, rustup, claude)?,
         Some(Commands::Filesystem { command }) => match command {
             FilesystemCommands::Find { pattern, path } => {
                 filesystem::find(&pattern, path.as_deref())?;
