@@ -17,7 +17,8 @@ const DEFAULT_SEARCH_PATH: &str = ".";
 /// - Glob pattern: `"*.rs"` (contains `*` or `?`)
 /// - Partial match: `"partial"` (wrapped as `*partial*`)
 ///
-/// Searches recursively, skipping hidden directories.
+/// Searches recursively, skipping hidden directories and symbolic links to directories.
+/// Directories that cannot be read are reported and skipped.
 ///
 /// # Arguments
 /// * `pattern` - Search pattern (exact name, glob, or partial match)
@@ -136,9 +137,11 @@ fn search_recursive(
             }
         };
         let path = entry.path();
+        // Does not follow symbolic links, so a link to a parent cannot cause a loop.
+        let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
 
         // Skip hidden directories (except current search root)
-        if path.is_dir()
+        if is_dir
             && path
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -162,8 +165,8 @@ fn search_recursive(
         }
 
         // Recurse into subdirectories
-        if path.is_dir() {
-            search_recursive(&path, pattern, compiled_regex, results)?;
+        if is_dir && let Err(e) = search_recursive(&path, pattern, compiled_regex, results) {
+            eprintln!("Warning: {}", e);
         }
     }
 
@@ -172,14 +175,56 @@ fn search_recursive(
 
 // Compile glob pattern to regex once
 fn compile_glob_pattern(pattern: &str) -> Result<regex::Regex> {
-    let re_pattern = pattern
-        .replace(".", "\\.")
-        .replace("*", ".*")
-        .replace("?", ".");
+    let re_pattern: String = pattern
+        .chars()
+        .map(|c| match c {
+            '*' => ".*".to_string(),
+            '?' => ".".to_string(),
+            c => regex::escape(c.encode_utf8(&mut [0; 4])),
+        })
+        .collect();
 
     regex::Regex::new(&format!("^{}$", re_pattern)).map_err(|e| {
         StoolError::new(StoolErrorType::SearchPatternInvalid)
             .with_message(format!("Invalid pattern: {}", pattern))
             .with_source(e)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glob_only_expands_stars_and_question_marks() -> Result<()> {
+        assert!(compile_glob_pattern("a+b*")?.is_match("a+b.txt"));
+        assert!(compile_glob_pattern("a(b*")?.is_match("a(b).txt"));
+        assert!(compile_glob_pattern("*[1].tx?")?.is_match("note [1].txt"));
+        assert!(!compile_glob_pattern("*.rs")?.is_match("mainXrs"));
+        assert!(!compile_glob_pattern("a?c")?.is_match("ac"));
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn search_survives_locked_directories_and_link_loops() -> Result<()> {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
+        let root = std::env::temp_dir().join(format!("stool-find-{}", std::process::id()));
+        let locked = root.join("a-locked");
+        fs::create_dir_all(&locked)?;
+        fs::create_dir_all(root.join("b"))?;
+        fs::write(root.join("b/note.txt"), "")?;
+        symlink(&root, root.join("b/loop"))?;
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000))?;
+
+        let mut results = Vec::new();
+        let searched = search_recursive(&root, "note.txt", None, &mut results);
+
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755))?;
+        fs::remove_dir_all(&root)?;
+        searched?;
+        assert_eq!(results, [root.join("b/note.txt").display().to_string()]);
+        Ok(())
+    }
 }
