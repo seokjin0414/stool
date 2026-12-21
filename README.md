@@ -201,6 +201,7 @@ stool -u               # Short flag
 stool -u --brew        # Update Homebrew only
 stool -u --rustup      # Update Rust toolchain only
 stool -u --claude      # Update Claude Code only
+stool -u --brew --rustup  # Flags can be combined
 ```
 
 ### Filesystem Operations
@@ -422,9 +423,10 @@ stool/
 - Keep built binaries secure
 - Use external config files for sensitive environments
 - **Password Security:**
-  - **expect script method:** Uses `expect -c` to pass scripts as command-line arguments
+  - **expect script method:** Uses `expect -c` with a fixed script
     - Standard and stable approach for expect automation
-    - Passwords embedded in script string but cleared after process termination
+    - Passwords are passed in an environment variable, so `ps` does not list them
+      and special characters (`$`, `[`, `"`) work
     - Alternative stdin method causes conflicts with interactive mode
   - **Interactive password prompt:** Masked input using dialoguer::Password
   - **ECR passwords:** Passed via stdin to docker login (--password-stdin)
